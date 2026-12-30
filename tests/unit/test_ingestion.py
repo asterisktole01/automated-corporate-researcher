@@ -16,6 +16,7 @@ from corp_researcher.ingestion import (
     RateLimiter,
     normalize_cik,
     parse_company_tickers,
+    parse_edgar_filing_url,
     select_latest_proxy_filing,
 )
 
@@ -125,3 +126,45 @@ def test_parse_company_tickers_ignores_malformed_entries() -> None:
     raw = json.loads('{"0": {"cik_str": 42, "ticker": "foo", "title": "Foo"}, "1": "bad"}')
     mapping = parse_company_tickers(raw)
     assert mapping == {"FOO": ("0000000042", "Foo")}
+
+
+def test_parse_edgar_filing_url_parses_tesla_proxy() -> None:
+    url = (
+        "https://www.sec.gov/Archives/edgar/data/1318605/"
+        "000156459022024064/tsla-def14a_20220804.htm"
+    )
+    meta = parse_edgar_filing_url(url)
+    assert meta.ticker == "TSLA"
+    assert meta.cik == "0001318605"
+    assert meta.accession_number == "0001564590-22-024064"
+    assert meta.filing_date == date(2022, 8, 4)
+    assert meta.edgar_url == url
+
+
+def test_parse_edgar_filing_url_rejects_non_sec_host() -> None:
+    with pytest.raises(EdgarError, match="sec.gov"):
+        parse_edgar_filing_url(
+            "https://evil.example.com/Archives/edgar/data/1/000000000000000001/a.htm"
+        )
+
+
+def test_parse_edgar_filing_url_unwraps_inline_xbrl_viewer() -> None:
+    viewer_url = (
+        "https://www.sec.gov/ix?doc=/Archives/edgar/data/1318605/"
+        "000156459022024064/tsla-def14a_20220804.htm"
+    )
+    meta = parse_edgar_filing_url(viewer_url)
+    assert meta.ticker == "TSLA"
+    assert meta.cik == "0001318605"
+    assert meta.edgar_url == (
+        "https://www.sec.gov/Archives/edgar/data/1318605/"
+        "000156459022024064/tsla-def14a_20220804.htm"
+    )
+
+
+def test_parse_edgar_filing_url_rejects_http_scheme() -> None:
+    with pytest.raises(EdgarError, match="https://"):
+        parse_edgar_filing_url(
+            "http://www.sec.gov/Archives/edgar/data/1318605/"
+            "000156459022024064/tsla-def14a_20220804.htm"
+        )

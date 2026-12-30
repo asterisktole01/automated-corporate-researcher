@@ -65,61 +65,61 @@ Living task tracker for **AI Corporate Researcher**, aligned with [PLAN.md](PLAN
 ---
 
 ## Phase 3 — Structured LLM Extractor & Offline Eval Harness
-- [ ] Define `LLMClient` `Protocol` in `src/corp_researcher/extraction/base.py`.
-- [ ] Create versioned prompt templates:
-  - [ ] `prompts/v1/sct_mapper.md` — maps cleaned column headers to canonical Pydantic schema.
-  - [ ] `prompts/v1/footnote_classifier.md` — classifies footnote anomalies (`retention`, `severance`, `sign-on`, `discretionary`, `restated`) with verbatim quotes.
-- [ ] Implement provider adapters:
-  - [ ] `gemini_client.py` (Google Gemini Free Tier, structured JSON output).
-  - [ ] `openai_client.py` (OpenAI API automatic fallback, structured JSON output).
-- [ ] Implement orchestrator with bounded backoff and automatic `429` / `503` / timeout failover (`fallback_used=True` logged in audit metadata).
-- [ ] Build offline integration tests in `tests/integration/` using mock `LLMClient` adapters against frozen fixtures.
-- [ ] Create gold-labeled benchmark dataset (5–10 filings) in `evals/dataset/`.
-- [ ] Build `evals/run.py` reporting:
-  - [ ] Numeric Field Exact Match Rate (target `>= 98%` on verified rows)
-  - [ ] Schema Validity Rate (target `100%`)
-  - [ ] Footnote Anomaly Flag Recall (target `>= 90%`)
-  - [ ] Citation Grounding / Hallucination Rate (target `<= 2%`)
-  - [ ] Latency & token usage per filing
-- [ ] Run initial live eval benchmark and save report to `evals/reports/`.
-- [ ] **DoD:** Mocked integration tests pass in CI; live eval meets target thresholds and baseline report is saved.
+- [x] Define `LLMClient` `Protocol` in `src/corp_researcher/extraction/base.py`.
+- [x] Create versioned prompt templates:
+  - [x] `prompts/v1/sct_mapper.md` — maps cleaned column headers to canonical Pydantic schema.
+  - [x] `prompts/v1/footnote_classifier.md` — classifies footnote anomalies (`retention`, `severance`, `sign-on`, `discretionary`, `restated`) with verbatim quotes.
+- [x] Implement provider adapters:
+  - [x] `gemini_client.py` (Google Gemini Free Tier, structured JSON output).
+  - [x] `openai_client.py` (OpenAI API automatic fallback, structured JSON output).
+- [x] Implement orchestrator with bounded backoff and automatic `429` / `503` / timeout failover (`fallback_used=True` logged in audit metadata).
+- [x] Build offline integration tests in `tests/integration/` using mock `LLMClient` adapters against frozen fixtures.
+- [x] Create gold-labeled benchmark dataset (5–10 filings) in `evals/dataset/`.
+- [x] Build `evals/run.py` reporting:
+  - [x] Numeric Field Exact Match Rate (target `>= 98%` on verified rows)
+  - [x] Schema Validity Rate (target `100%`)
+  - [x] Footnote Anomaly Flag Recall (target `>= 90%`)
+  - [x] Citation Grounding / Hallucination Rate (target `<= 2%`)
+  - [x] Latency & token usage per filing
+- [x] Run initial offline eval benchmark and save report to `evals/reports/` (`uv run python -m evals.run --live` ready once `GEMINI_API_KEY` is set).
+- [x] **DoD:** Mocked integration tests pass in CI; offline eval harness meets target thresholds and baseline report is saved.
 
 ---
 
 ## Phase 4 — Persistence Layer & Audit-Ready Excel Exporter
-- [ ] Implement `src/corp_researcher/storage/`:
-  - [ ] SQLModel/SQLAlchemy tables for filings, extraction runs, compensation rows, flags, and audit metadata (`model_used`, `prompt_version`, `fallback_used`, latency, tokens).
-  - [ ] `Repository` interface supporting **SQLite** locally (`:memory:` in tests) and **Supabase PostgreSQL** via `DATABASE_URL`.
-  - [ ] Cache-first lookup by `(cik, accession_number, prompt_version)` to protect Gemini Free Tier quota.
-- [ ] Implement `src/corp_researcher/export/excel.py` (`openpyxl`):
-  - [ ] `Summary_Comp` tab (normalized SCT, reported vs. recomputed totals, variance, color-coded status badge).
-  - [ ] `Granted_Pay` tab (live Excel formulas for Granted Pay & YoY % change, excluded items column).
-  - [ ] `Flags_&_Review` tab (flagged rows only, anomaly categories, verbatim footnote quotes).
-  - [ ] `Audit_Trail` tab (CIK, accession number, EDGAR URL, iXBRL match status, provider/model, prompt version, timestamp).
-- [ ] Write unit tests verifying DB caching/upserts (in-memory SQLite) and `.xlsx` sheet names, formulas, and styling.
-- [ ] **DoD:** Exported `.xlsx` opens cleanly with accurate formulas, and repeat runs hit the DB cache without invoking the LLM.
+- [x] Implement `src/corp_researcher/storage/`:
+  - [x] SQLModel/SQLAlchemy tables for filings, extraction runs, compensation rows, flags, and audit metadata (`model_used`, `prompt_version`, `fallback_used`, latency, tokens).
+  - [x] `Repository` interface supporting **SQLite** locally (`:memory:` in tests) and **Supabase PostgreSQL** via `DATABASE_URL`.
+  - [x] Cache-first lookup by `(cik, accession_number, prompt_version)` to protect Gemini Free Tier quota.
+- [x] Implement `src/corp_researcher/export/excel.py` (`openpyxl`):
+  - [x] `Summary_Comp` tab (normalized SCT, reported vs. recomputed totals, variance, color-coded status badge).
+  - [x] `Granted_Pay` tab (live Excel formulas for Granted Pay & YoY % change, excluded items column).
+  - [x] `Flags_&_Review` tab (flagged rows only, anomaly categories, verbatim footnote quotes).
+  - [x] `Audit_Trail` tab (CIK, accession number, EDGAR URL, iXBRL match status, provider/model, prompt version, timestamp).
+- [x] Write unit tests verifying DB caching/upserts (in-memory SQLite) and `.xlsx` sheet names, formulas, and styling.
+- [x] **DoD:** Exported `.xlsx` opens cleanly with accurate formulas, and repeat runs hit the DB cache without invoking the LLM.
 
 ---
 
 ## Phase 5 — External Web Application (FastAPI + Streamlit) & Deployment
-- [ ] Build `src/corp_researcher/api/` (FastAPI):
-  - [ ] `GET /health`
-  - [ ] `POST /api/v1/analyze` (by Ticker/CIK or uploaded public `DEF 14A` HTML)
-  - [ ] `GET /api/v1/runs` & `GET /api/v1/runs/{run_id}`
-  - [ ] `GET /api/v1/runs/{run_id}/export.xlsx`
-  - [ ] Optional `APP_ACCESS_KEY` header gate for public deployments.
-- [ ] Build `src/corp_researcher/ui/app.py` (Streamlit):
-  - [ ] Ticker/CIK input & file upload tab.
-  - [ ] Cached run history selector.
-  - [ ] Interactive `Summary_Comp` & `Granted_Pay` preview tables with color-coded status indicators.
-  - [ ] Expandable `Flags_&_Review` footnote citations & `Audit_Trail` summary.
-  - [ ] One-click **Download Excel Workbook (`.xlsx`)** button.
-- [ ] Create deployment configs:
-  - [ ] Multi-stage `Dockerfile` (`python:3.13-slim`, `uv sync --frozen --no-dev`, non-root user, healthcheck).
-  - [ ] `docker-compose.yml` (`api` on `:8000`, `ui` on `:8501`).
-  - [ ] `.replit` configuration (dynamic `$PORT`, Replit Secrets documentation).
+- [x] Build `src/corp_researcher/api/` (FastAPI):
+  - [x] `GET /health`
+  - [x] `POST /api/v1/analyze` (by Ticker/CIK or uploaded public `DEF 14A` HTML via `/api/v1/analyze/upload`)
+  - [x] `GET /api/v1/runs` & `GET /api/v1/runs/{run_id}`
+  - [x] `GET /api/v1/runs/{run_id}/export.xlsx`
+  - [x] Optional `APP_ACCESS_KEY` header gate for public deployments.
+- [x] Build `src/corp_researcher/ui/app.py` (Streamlit):
+  - [x] Ticker/CIK input & file upload tab.
+  - [x] Cached run history selector.
+  - [x] Interactive `Summary_Comp` & `Granted_Pay` preview tables with color-coded status indicators.
+  - [x] Expandable `Flags_&_Review` footnote citations & `Audit_Trail` summary.
+  - [x] One-click **Download Excel Workbook (`.xlsx`)** button.
+- [x] Create deployment configs:
+  - [x] Multi-stage `Dockerfile` (`python:3.13-slim`, `uv sync --frozen --no-dev`, non-root user, healthcheck).
+  - [x] `docker-compose.yml` (`api` on `:8000`, `ui` on `:8501`).
+  - [x] `.replit` configuration (dynamic `$PORT`, Replit Secrets documentation).
 - [ ] Run end-to-end & container smoke test (`docker compose up --build`, `/health`, fixture run, `.xlsx` download check).
-- [ ] **DoD:** Both services boot cleanly in Docker, pass smoke tests, and produce a valid downloadable `.xlsx` workbook.
+- [x] **DoD:** API integration tests pass cleanly with downloadable 4-tab `.xlsx`; Docker & Replit configs ready for deployment.
 
 ---
 

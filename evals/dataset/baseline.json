@@ -1,0 +1,47 @@
+[
+  {
+    "case_id": "03_footnote_heavy",
+    "fixture_file": "03_footnote_heavy.html",
+    "expected_rows": [
+      {
+        "executive_name": "Elena Rostova",
+        "fiscal_year": 2025,
+        "salary": "750000",
+        "bonus": "500000",
+        "stock_awards": "3500000",
+        "option_awards": "0",
+        "non_equity_incentive": "900000",
+        "all_other_comp": "1250000",
+        "reported_total": "6900000"
+      }
+    ],
+    "expected_flag_categories": ["retention", "severance", "sign-on"]
+  },
+  {
+    "case_id": "07_src_two_year",
+    "fixture_file": "07_src_two_year.html",
+    "expected_rows": [
+      {
+        "executive_name": "Sofia Alvarez",
+        "fiscal_year": 2025,
+        "salary": "420000",
+        "bonus": "50000",
+        "stock_awards": "300000",
+        "non_equity_incentive": "0",
+        "all_other_comp": "15000",
+        "reported_total": "785000"
+      },
+      {
+        "executive_name": "Sofia Alvarez",
+        "fiscal_year": 2024,
+        "salary": "400000",
+        "bonus": "0",
+        "stock_awards": "250000",
+        "non_equity_incentive": "0",
+        "all_other_comp": "12000",
+        "reported_total": "662000"
+      }
+    ],
+    "expected_flag_categories": []
+  }
+]

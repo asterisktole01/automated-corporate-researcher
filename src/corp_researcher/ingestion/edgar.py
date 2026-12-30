@@ -6,13 +6,16 @@ can run deterministically using ``httpx.MockTransport`` with zero live calls.
 
 from __future__ import annotations
 
+import contextlib
 import json
+import re
 import threading
 import time
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 import structlog
@@ -252,6 +255,77 @@ class EdgarClient:
             bytes=len(html),
         )
         return html
+
+
+_EDGAR_URL_RE = re.compile(
+    r"^/Archives/edgar/data/(\d+)/(\d{18})/([^/]+)$",
+    re.IGNORECASE,
+)
+_FILENAME_DATE_RE = re.compile(r"(\d{4})(\d{2})(\d{2})")
+_ALLOWED_SEC_HOSTS = frozenset({"www.sec.gov", "sec.gov"})
+
+
+def parse_edgar_filing_url(url: str, *, ticker: str = "") -> FilingMetadata:
+    """Validate and parse a direct SEC EDGAR filing URL into ``FilingMetadata``.
+
+    Supports both direct archive links and SEC Inline XBRL viewer links
+    (``https://www.sec.gov/ix?doc=/Archives/edgar/data/...``). Restricts URLs
+    to ``sec.gov`` archive paths to prevent arbitrary SSRF fetches.
+    """
+    cleaned = url.strip()
+    if not cleaned:
+        raise EdgarError("SEC EDGAR filing URL cannot be empty.")
+    parsed = urlparse(cleaned)
+    if parsed.scheme == "http" and parsed.netloc.lower() in _ALLOWED_SEC_HOSTS:
+        raise EdgarError("Please use https:// instead of http:// for SEC EDGAR URLs.")
+    if parsed.scheme != "https" or parsed.netloc.lower() not in _ALLOWED_SEC_HOSTS:
+        raise EdgarError(
+            "Only direct https://www.sec.gov/Archives/edgar/data/... filing URLs are allowed."
+        )
+
+    archive_path = parsed.path
+    # Unwrap SEC Inline XBRL Viewer URLs like /ix?doc=/Archives/edgar/data/...
+    if archive_path.lower().rstrip("/") in {"/ix", "/ixviewer"}:
+        doc_values = parse_qs(parsed.query).get("doc")
+        if doc_values and doc_values[0].startswith("/Archives/"):
+            archive_path = doc_values[0]
+
+    match = _EDGAR_URL_RE.match(archive_path)
+    if not match:
+        raise EdgarError(
+            f"Unrecognized SEC EDGAR archive URL format: {cleaned!r}. "
+            "Expected https://www.sec.gov/Archives/edgar/data/<cik>/<accession>/<filename>.htm"
+        )
+
+    raw_cik, raw_acc, filename = match.groups()
+    cik = normalize_cik(raw_cik)
+    accession_number = f"{raw_acc[:10]}-{raw_acc[10:12]}-{raw_acc[12:]}"
+    canonical_url = f"https://www.sec.gov{archive_path}"
+
+    inferred_date = date.today()
+    date_match = _FILENAME_DATE_RE.search(filename)
+    if date_match:
+        with contextlib.suppress(ValueError):
+            inferred_date = date(
+                int(date_match.group(1)),
+                int(date_match.group(2)),
+                int(date_match.group(3)),
+            )
+
+    inferred_ticker = ticker.strip().upper()
+    if not inferred_ticker:
+        prefix = filename.split("-")[0].split("_")[0].strip().upper()
+        inferred_ticker = prefix if prefix.isalpha() and len(prefix) <= 6 else f"CIK{int(cik)}"
+
+    return FilingMetadata(
+        ticker=inferred_ticker,
+        cik=cik,
+        company_name=f"{inferred_ticker} ({filename})",
+        form_type="DEF 14A",
+        accession_number=accession_number,
+        filing_date=inferred_date,
+        edgar_url=canonical_url,
+    )
 
 
 def save_ticker_cache(path: Path, payload: dict[str, Any]) -> None:

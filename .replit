@@ -1,0 +1,10 @@
+modules = ["python-3.13"]
+
+# Boots FastAPI in the background and binds Streamlit to Replit's dynamic $PORT.
+# Configure Secrets in Replit UI: GEMINI_API_KEY, OPENAI_API_KEY, SEC_USER_AGENT,
+# DATABASE_URL (recommended: free-tier Supabase PostgreSQL), optional APP_ACCESS_KEY.
+run = "sh -c 'uvicorn corp_researcher.api.app:app --host 127.0.0.1 --port 8000 & exec streamlit run src/corp_researcher/ui/app.py --server.address=0.0.0.0 --server.port=${PORT:-8501} --server.headless=true'"
+
+[[ports]]
+localPort = 8501
+externalPort = 80
