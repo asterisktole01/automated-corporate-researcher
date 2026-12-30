@@ -23,41 +23,44 @@ Living task tracker for **AI Corporate Researcher**, aligned with [PLAN.md](PLAN
 ---
 
 ## Phase 1 — Deterministic SEC EDGAR Ingestion & HTML Parser (No LLM Yet)
-- [ ] Build `src/corp_researcher/ingestion/` module:
-  - [ ] Ticker → CIK resolver (SEC `company_tickers.json` with local caching).
-  - [ ] Filing resolver preferring the latest `DEF 14A/A` amendment over `DEF 14A` for a proxy year.
-  - [ ] Rate-limited `httpx` client (`<= 10 req/sec`) with mandatory `User-Agent` header.
-  - [ ] Local disk cache for raw HTML filings keyed by `(cik, accession_number)`.
-- [ ] Collect and freeze 5–7 real public `DEF 14A` HTML excerpts in `tests/fixtures/` covering the edge cases in `PLAN.md` Section 4:
-  - [ ] Spacer `$` columns / `colspan` / `rowspan` headers
-  - [ ] Decoy / lookalike ("Realized Pay" / "Target Pay") tables
-  - [ ] Footnote-heavy rows (retention grant, severance, sign-on bonus)
-  - [ ] Mid-year CEO / Co-CEO / Former NEO rows
-  - [ ] Dash / blank / `N/A` zero cells
-  - [ ] `(in thousands)` scaling and/or foreign currency
-  - [ ] Smaller Reporting Company (SRC) 2-year abbreviated table
-- [ ] Build `src/corp_researcher/parsing/` module:
-  - [ ] HTML `<table>` grid normalizer (expand `colspan`/`rowspan`, merge `$` + number cells, drop empty columns, stitch split tables).
-  - [ ] Decoy-table scorer using required Item 402 header keywords.
-  - [ ] Unit multiplier & currency detector (`1`, `1000`, `1000000`, `USD`/`EUR`/`CAD`/`GBP`).
-  - [ ] Superscript-to-footnote linker preserving raw markers and attaching footnote text below the table.
-- [ ] Write unit tests in `tests/unit/` for every parser helper and fixture.
-- [ ] **DoD:** All 7 edge-case fixtures parse cleanly into normalized grids + linked footnotes with `>= 90%` unit test coverage on `parsing/` and zero live network calls.
+- [x] Build `src/corp_researcher/ingestion/` module:
+  - [x] Ticker → CIK resolver (SEC `company_tickers.json` with local caching).
+  - [x] Filing resolver preferring the latest `DEF 14A/A` amendment over `DEF 14A` for a proxy year.
+  - [x] Rate-limited `httpx` client (`<= 10 req/sec`) with mandatory `User-Agent` header.
+  - [x] Local disk cache for raw HTML filings keyed by `(cik, accession_number)`.
+- [x] Collect and freeze 5–7 real public `DEF 14A` HTML excerpts in `tests/fixtures/` covering the edge cases in `PLAN.md` Section 4:
+  - [x] Spacer `$` columns / `colspan` / `rowspan` headers
+  - [x] Decoy / lookalike ("Realized Pay" / "Target Pay") tables
+  - [x] Footnote-heavy rows (retention grant, severance, sign-on bonus)
+  - [x] Mid-year CEO / Co-CEO / Former NEO rows
+  - [x] Dash / blank / `N/A` zero cells
+  - [x] `(in thousands)` scaling and/or foreign currency
+  - [x] Smaller Reporting Company (SRC) 2-year abbreviated table
+  - [x] Image-embedded compensation table (`<img>` with unselectable text)
+  - [x] Non-standard table title with mandatory Item 402 column headers
+- [x] Build `src/corp_researcher/parsing/` module:
+  - [x] HTML `<table>` grid normalizer (expand `colspan`/`rowspan`, merge `$` + number cells, drop empty columns, stitch split tables).
+  - [x] Decoy-table scorer using required Item 402 column headers (`Salary`, `Bonus`, `Stock Awards`, `Non-Equity Incentive`, `All Other Compensation`, `Total`), not just the table title string.
+  - [x] Image-table detector flagging unselectable `<img>` compensation sections as `NEEDS_REVIEW` (`image_based_table_detected`).
+  - [x] Unit multiplier & currency detector (`1`, `1000`, `1000000`, `USD`/`EUR`/`CAD`/`GBP`).
+  - [x] Superscript-to-footnote linker preserving raw markers and attaching footnote text below the table.
+- [x] Write unit tests in `tests/unit/` for every parser helper and fixture.
+- [x] **DoD:** All edge-case fixtures (including the 2 newly added image-table & non-standard-title cases) parse cleanly into normalized grids + linked footnotes with `>= 90%` unit test coverage on `parsing/` and zero live network calls.
 
 ---
 
 ## Phase 2 — iXBRL Anchor, Verification Engine & Finance Calculator
-- [ ] Implement PvP iXBRL tag extractor in `parsing/` to pull `PeoTotalSummaryCompTableAmt` (and average non-PEO NEO total when available).
-- [ ] Build `src/corp_researcher/verification/` (pure Python, `Decimal` only, zero LLM/HTTP imports):
-  - [ ] Horizontal sum invariant check (`±$1` rounding tolerance).
-  - [ ] Cross-table iXBRL reconciliation check against extracted CEO SCT Total.
-  - [ ] Unit-magnitude sanity check (e.g., flag CEO salary `< $10,000` with `unit_multiplier == 1` unless `$1 salary` footnote exists).
-  - [ ] Confidence router assigning `VERIFIED`, `NEEDS_REVIEW`, or `FAILED` with diagnostic flag reasons.
-- [ ] Build `src/corp_researcher/finance/` (pure Python, `Decimal` only):
-  - [ ] Glass Lewis-style **Granted Pay** calculator (`Base Salary + STI + Grant-Date Equity`, excluding pension/NQDC/severance).
-  - [ ] YoY % delta & spike flagger (e.g., `> 25%` jump).
-- [ ] Write exhaustive unit tests covering rounding tolerances, mismatches, missing PvP tags, mid-year CEOs, and `in thousands` scaling.
-- [ ] **DoD:** `100%` unit test coverage on `verification/` and `finance/`, all quality gates pass.
+- [x] Implement PvP iXBRL tag extractor in `parsing/` to pull `PeoTotalSummaryCompTableAmt` (and average non-PEO NEO total when available).
+- [x] Build `src/corp_researcher/verification/` (pure Python, `Decimal` only, zero LLM/HTTP imports):
+  - [x] Horizontal sum invariant check (`±$1` rounding tolerance).
+  - [x] Cross-table iXBRL reconciliation check against extracted CEO SCT Total.
+  - [x] Unit-magnitude sanity check (e.g., flag CEO salary `< $10,000` with `unit_multiplier == 1` unless `$1 salary` footnote exists).
+  - [x] Confidence router assigning `VERIFIED`, `NEEDS_REVIEW`, or `FAILED` with diagnostic flag reasons.
+- [x] Build `src/corp_researcher/finance/` (pure Python, `Decimal` only):
+  - [x] Glass Lewis-style **Granted Pay** calculator (`Base Salary + STI + Grant-Date Equity`, excluding pension/NQDC/severance).
+  - [x] YoY % delta & spike flagger (e.g., `> 25%` jump).
+- [x] Write exhaustive unit tests covering rounding tolerances, mismatches, missing PvP tags, mid-year CEOs, and `in thousands` scaling.
+- [x] **DoD:** `100%` unit test coverage on `verification/` and `finance/`, all quality gates pass.
 
 ---
 

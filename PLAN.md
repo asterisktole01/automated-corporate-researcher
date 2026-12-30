@@ -123,6 +123,8 @@ Every real-world SEC proxy quirk must have an explicit deterministic or schema-l
 | 5 | **Zero / Dash / Blank ambiguity** (`—`, `-`, `$—`, `N/A`, empty cell) | Parse known zero tokens to `Decimal("0")` while preserving `raw_text`; any unparseable non-empty string fails validation instead of silently becoming `0`. |
 | 6 | **Units & currency scaling** (`($ in thousands)`, foreign issuers in EUR/CAD/GBP) | Extract `unit_multiplier` (`1`, `1000`, `1000000`) and `currency` from table headers/captions; run a sanity check flagging implausible CEO salaries (e.g., `< $10,000` when `unit_multiplier == 1` without a `$1 salary` footnote). |
 | 7 | **Amendments & Smaller Reporting Companies (SRCs)** | Automatically prefer the latest `DEF 14A/A` for a proxy year when available; treat `option_awards` and `pension_nqdc` columns as optional for 2-year SRC disclosures. |
+| 8 | **Image-embedded tables (`<img>`)** | Some filers embed compensation tables/charts as unselectable images. Detect candidate sections containing `<img>` with no matching HTML `<table>` and explicitly route to `NEEDS_REVIEW` (`image_based_table_detected`), keeping the door open for an optional Gemini Vision fallback. |
+| 9 | **Non-standard table titles** | Companies use varied headings above the official table. Score candidate `<table>` elements primarily by mandatory **Item 402 column headers** (`Salary`, `Bonus`, `Stock Awards`, `Non-Equity Incentive`, `All Other Compensation`, `Total`) rather than relying solely on the title string. |
 
 ---
 
