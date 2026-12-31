@@ -1,4 +1,5 @@
 # Multi-stage production image using Python 3.13 + uv
+# Boots both FastAPI (127.0.0.1:8000) and Streamlit (0.0.0.0:$PORT) via start.sh
 FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim AS builder
 
 WORKDIR /app
@@ -10,7 +11,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY src ./src
 COPY prompts ./prompts
-COPY PLAN.md ./
+COPY README.md ./
 RUN uv sync --frozen --no-dev
 
 FROM python:3.13-slim-bookworm AS runtime
@@ -23,16 +24,20 @@ RUN useradd --create-home --shell /bin/bash appuser \
 COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /app/src /app/src
 COPY --from=builder /app/prompts /app/prompts
+COPY start.sh /app/start.sh
+RUN chmod +x /app/start.sh && chown appuser:appuser /app/start.sh
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    API_BASE_URL="http://127.0.0.1:8000" \
+    PORT="8501"
 
 USER appuser
 
 EXPOSE 8000 8501
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')" || exit 1
 
-CMD ["uvicorn", "corp_researcher.api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "/app/start.sh"]

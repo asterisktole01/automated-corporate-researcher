@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "ai-corporate-researcher"
 version = "0.1.0"
 description = "Automated SEC DEF 14A executive compensation extractor, verifier, and Excel exporter."
-readme = "PLAN.md"
+readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "pydantic>=2.10",
@@ -20,6 +20,7 @@ dependencies = [
     "fastapi>=0.115",
     "uvicorn>=0.34",
     "streamlit>=1.41",
+    "psycopg[binary]>=3.3.11",
 ]
 
 [dependency-groups]
