@@ -24,13 +24,15 @@ class GeminiClient:
         self,
         api_key: str,
         *,
-        model: str = "gemini-2.5-flash",
+        model: str = "gemini-3.5-flash-lite",
         http_client: httpx.Client | None = None,
     ) -> None:
-        if not api_key.strip():
+        cleaned_key = api_key.strip().strip('"').strip("'").strip()
+        if not cleaned_key:
             raise ValueError("GEMINI_API_KEY must be non-empty.")
-        self._api_key = api_key.strip()
-        self._model = model
+        self._api_key = cleaned_key
+        cleaned_model = model.strip().strip('"').strip("'").strip()
+        self._model = cleaned_model.removeprefix("models/")
         self._owns_client = http_client is None
         self._client = http_client or httpx.Client(timeout=45.0)
 

@@ -6,10 +6,13 @@ Pure parsing module: zero live HTTP calls, zero LLM SDK imports, zero DB session
 from __future__ import annotations
 
 import re
+import warnings
 from decimal import Decimal, InvalidOperation
 
-from bs4 import BeautifulSoup, Tag
+from bs4 import BeautifulSoup, Tag, XMLParsedAsHTMLWarning
 from pydantic import BaseModel, ConfigDict, Field
+
+warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
 CURRENCY_TOKENS = frozenset({"$", "US$", "CAD", "C$", "EUR", "€", "GBP", "£"})
 ZERO_TOKENS = frozenset({"", "-", "—", "–", "$—", "$-", "$–", "N/A", "NA", "NONE", "NIL"})

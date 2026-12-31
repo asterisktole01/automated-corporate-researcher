@@ -143,6 +143,11 @@ class AnalysisService:
             model_used=str(audit_info["model_used"]),
             prompt_version=str(audit_info["prompt_version"]),
             fallback_used=bool(audit_info["fallback_used"]),
+            fallback_reason=(
+                str(audit_info["fallback_reason"])
+                if audit_info.get("fallback_reason") is not None
+                else None
+            ),
             ixbrl_peo_total=anchors.peo_sct_total,
             ixbrl_reconciled=ixbrl_reconciled,
             latency_ms=int(str(audit_info["latency_ms"])),

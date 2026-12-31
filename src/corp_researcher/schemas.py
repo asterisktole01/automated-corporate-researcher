@@ -84,6 +84,7 @@ class AuditMetadata(BaseModel):
     model_used: str
     prompt_version: str
     fallback_used: bool = False
+    fallback_reason: str | None = None
     ixbrl_peo_total: Decimal | None = None
     ixbrl_reconciled: bool | None = None
     latency_ms: int = Field(default=0, ge=0)

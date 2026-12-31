@@ -354,6 +354,8 @@ def _render_run(api_base: str, api_key: str, run_payload: dict[str, object]) -> 
         else "Not Tagged"
     )
     col4.metric("iXBRL Check", ixbrl_state)
+    if audit.get("fallback_used") and audit.get("fallback_reason"):
+        st.caption(f"Fallback trigger: {audit['fallback_reason']}")
 
     tab_sct, tab_flags, tab_audit = st.tabs(
         ["Summary Comp & Granted Pay", "Flags & Review", "Audit Trail"]

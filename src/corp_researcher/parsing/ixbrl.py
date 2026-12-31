@@ -8,10 +8,13 @@ as an independent ground-truth anchor for CEO Summary Compensation totals.
 from __future__ import annotations
 
 import re
+import warnings
 from decimal import Decimal, InvalidOperation
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
 from pydantic import BaseModel, ConfigDict
+
+warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
 
 class IxbrlPvpAnchors(BaseModel):
