@@ -29,6 +29,12 @@ class Repository:
     """Cache-first persistence repository for extraction runs."""
 
     def __init__(self, database_url: str = "sqlite:///./data/researcher.db") -> None:
+        # Normalize Supabase/Render postgres URLs to use SQLAlchemy's psycopg v3 driver
+        if database_url.startswith("postgres://"):
+            database_url = database_url.replace("postgres://", "postgresql+psycopg://", 1)
+        elif database_url.startswith("postgresql://"):
+            database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
+
         if database_url.startswith("sqlite:///") and ":memory:" not in database_url:
             db_path = Path(database_url.removeprefix("sqlite:///"))
             db_path.parent.mkdir(parents=True, exist_ok=True)

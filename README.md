@@ -1,4 +1,4 @@
-# AI Corporate Researcher
+# Automated Corporate Researcher
 
 Automated **SEC Form DEF 14A** executive compensation extractor, verifier, and audit-ready Excel exporter built with **Python 3.13, FastAPI, Streamlit, Docker, and structured LLM extraction** (Google Gemini Free Tier primary with automatic OpenAI failover).
 

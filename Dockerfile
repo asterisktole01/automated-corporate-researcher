@@ -24,8 +24,9 @@ RUN useradd --create-home --shell /bin/bash appuser \
 COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /app/src /app/src
 COPY --from=builder /app/prompts /app/prompts
+COPY .streamlit /app/.streamlit
 COPY start.sh /app/start.sh
-RUN chmod +x /app/start.sh && chown appuser:appuser /app/start.sh
+RUN chmod +x /app/start.sh && chown -R appuser:appuser /app/start.sh /app/.streamlit
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
