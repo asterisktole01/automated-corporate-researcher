@@ -303,6 +303,28 @@ def _safe_request(
     return None
 
 
+def _show_api_error(resp: httpx.Response) -> None:
+    """Display a friendly, non-technical message instead of raw HTTP JSON."""
+    detail = ""
+    try:
+        payload = resp.json()
+        if isinstance(payload, dict) and payload.get("detail"):
+            detail = str(payload["detail"]).strip()
+    except ValueError:
+        detail = resp.text.strip()
+
+    if not detail:
+        detail = "Something went wrong while processing your request. Please try again."
+
+    # Gentle warning for user-input mistakes; error banner only for backend/upstream failures
+    if resp.status_code in {400, 404, 422}:
+        st.warning(detail)
+    elif resp.status_code == 401:
+        st.warning("Your access key is invalid or expired. Please unlock the workspace again.")
+    else:
+        st.error(detail)
+
+
 def _status_badge_html(status: str) -> str:
     cls = {
         "VERIFIED": "status-verified",
@@ -519,7 +541,7 @@ def main() -> None:
                         if resp.status_code == 200:
                             active_result = resp.json()
                         else:
-                            st.error(f"Error {resp.status_code}: {resp.text}")
+                            _show_api_error(resp)
 
     with tab_url:
         sec_url = st.text_input(
@@ -555,7 +577,7 @@ def main() -> None:
                         if resp.status_code == 200:
                             active_result = resp.json()
                         else:
-                            st.error(f"Error {resp.status_code}: {resp.text}")
+                            _show_api_error(resp)
 
     with tab_upload:
         uploaded = st.file_uploader("Upload public DEF 14A HTML file", type=["html", "htm"])
@@ -574,7 +596,7 @@ def main() -> None:
                     if resp.status_code == 200:
                         active_result = resp.json()
                     else:
-                        st.error(f"Error {resp.status_code}: {resp.text}")
+                        _show_api_error(resp)
 
     if active_result is None and selected_run_id is not None:
         resp = _safe_request(

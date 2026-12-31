@@ -217,7 +217,10 @@ class EdgarClient:
         payload = self._get(SEC_COMPANY_TICKERS_URL).json()
         mapping = parse_company_tickers(payload)
         if normalized not in mapping:
-            raise EdgarError(f"Ticker {normalized!r} not found in SEC company_tickers.json")
+            raise EdgarError(
+                f"We couldn't find the ticker '{normalized}'. "
+                "Please double-check the symbol (for example: AAPL, MSFT, TSLA, or JPM)."
+            )
         return mapping[normalized]
 
     def get_latest_proxy_metadata(
@@ -280,7 +283,8 @@ def parse_edgar_filing_url(url: str, *, ticker: str = "") -> FilingMetadata:
         raise EdgarError("Please use https:// instead of http:// for SEC EDGAR URLs.")
     if parsed.scheme != "https" or parsed.netloc.lower() not in _ALLOWED_SEC_HOSTS:
         raise EdgarError(
-            "Only direct https://www.sec.gov/Archives/edgar/data/... filing URLs are allowed."
+            "Invalid URL. Please paste a valid SEC EDGAR filing link starting with "
+            "https://www.sec.gov/Archives/edgar/data/... (or an sec.gov/ix?doc=... viewer link)."
         )
 
     archive_path = parsed.path
@@ -293,8 +297,9 @@ def parse_edgar_filing_url(url: str, *, ticker: str = "") -> FilingMetadata:
     match = _EDGAR_URL_RE.match(archive_path)
     if not match:
         raise EdgarError(
-            f"Unrecognized SEC EDGAR archive URL format: {cleaned!r}. "
-            "Expected https://www.sec.gov/Archives/edgar/data/<cik>/<accession>/<filename>.htm"
+            "Invalid URL format. Please paste a direct DEF 14A filing link from sec.gov, "
+            "for example: https://www.sec.gov/Archives/edgar/data/1318605/"
+            "000156459022024064/tsla-def14a_20220804.htm"
         )
 
     raw_cik, raw_acc, filename = match.groups()
