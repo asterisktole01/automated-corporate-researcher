@@ -12,7 +12,12 @@ Automated **SEC Form DEF 14A** executive compensation extractor, verifier, and a
 ![AI Corporate Researcher Web App](docs/img/web_app.png)
 
 ### Analyzed DEF 14A Output (Summary Comp, Granted Pay & Excel Export)
-![Analyzed DEF 14A Results](docs/img/analzed_def14a.png)
+![Analyzed DEF 14A Results](docs/img/analyzed_def14a.png)
+
+### Mobile View
+| Menu & Navigation | Results & Excel Export |
+| :---: | :---: |
+| ![Mobile View Menu](docs/img/mobile_view_menu.png) | ![Mobile View Excel Export](docs/img/mobile_view_excel.png) |
 
 ---
 
