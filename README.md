@@ -38,8 +38,9 @@ Reviewing executive compensation across 80–150 page proxy statements is repeti
   - Pay-vs-Performance **iXBRL** anchor reconciliation (`PeoTotalSummaryCompTableAmt`)
   - Low-CEO-salary unit sanity check & partial-year/interim/former CEO detection
   - Footnote anomaly keyword & YoY spike flagging
-- **Free-Tier Resilient LLM Orchestrator:** Google Gemini API (`gemini-2.5-flash`) primary with exponential backoff and automatic failover to OpenAI (`gpt-4o-mini`) on `429`/`503`/timeout.
-- **Cache-First Persistence:** SQLite locally (and in tests) / **Supabase PostgreSQL** in production via `DATABASE_URL`, preventing redundant LLM & EDGAR calls.
+- **Free-Tier Resilient LLM Orchestrator:** Google Gemini API (`gemini-3.5-flash-lite`) primary with exponential backoff and automatic failover to OpenAI (`gpt-4o-mini` with strict `json_schema` outputs) on `429`/`503`/timeout, logging exact `fallback_reason` diagnostics.
+- **Cache-First Persistence:** SQLite locally (and in tests) / **Supabase PostgreSQL** (`psycopg` v3) in production via `DATABASE_URL`, with automatic password URL-encoding and graceful SQLite fallback if unreachable.
+- **Frosted Glassmorphism UI & Access Gate:** Responsive Web + Mobile Streamlit interface ([Figma Design](https://www.figma.com/design/w4mYijDZ0FbsyvlUsU09A7)), optional `APP_ACCESS_KEY` workspace lock, friendly guided validation warnings, and Streamlit's Deploy toolbar disabled.
 - **One-Click Audit-Ready Excel Export (`.xlsx`):**
   1. `Summary_Comp` — normalized SCT with live `=SUM(...)` and variance formulas + color-coded status badges
   2. `Granted_Pay` — Glass Lewis-style Granted Pay (`Salary + Bonus + STI + Stock + Option`, excluding pension/NQDC & all other comp)
@@ -98,8 +99,14 @@ uv run uvicorn corp_researcher.api.app:app --port 8000
 uv run streamlit run src/corp_researcher/ui/app.py
 ```
 
-### 2C. Deploy on Replit
-This repo includes a ready-to-use `.replit` config. Add your environment variables in **Replit Secrets** and run — FastAPI starts locally and Streamlit binds to `$PORT`.
+### 2C. Deploy on Render (Free Docker Web Service) + Supabase
+This repo ships with a single-container [Dockerfile](Dockerfile) + [start.sh](start.sh) that boots **FastAPI (`127.0.0.1:8000`)** and **Streamlit (`0.0.0.0:$PORT`)** together:
+1. Create a **Render → New Web Service** connected to your GitHub repo (`Runtime: Docker`, `Instance: Free`).
+2. Add environment variables in Render: `GEMINI_API_KEY`, `GEMINI_MODEL` (`gemini-3.5-flash-lite`), `OPENAI_API_KEY` *(optional)*, `SEC_USER_AGENT`, `DATABASE_URL` (use Supabase's **IPv4 Session Pooler** URI `...pooler.supabase.com:5432/postgres`), and `APP_ACCESS_KEY` *(recommended for public URLs)*.
+3. Deploy — Render builds the image and automatically initializes the `extraction_runs` table in Supabase on first boot.
+
+### 2D. Deploy on Replit
+This repo also includes a `.replit` config. Add your environment variables in **Replit Secrets** and run — FastAPI starts locally and Streamlit binds to `$PORT`.
 
 ---
 
@@ -111,7 +118,7 @@ All default tests run offline (zero live SEC/LLM network calls):
 uv run ruff check .            # Linting
 uv run ruff format --check .   # Formatting
 uv run mypy src tests          # Strict static typing (mypy --strict)
-uv run pytest -m "not live"    # Unit & integration suite (53 tests)
+uv run pytest -m "not live"    # Unit & integration suite (59 tests)
 uv run python -m evals.run     # Offline eval harness baseline
 ```
 
@@ -131,6 +138,8 @@ ai-corporate-researcher/
 ├── TASK.md                   # Phase-by-phase checklist
 ├── Dockerfile                # Multi-stage Python 3.13 + uv image
 ├── docker-compose.yml        # API + UI stack (ai-corporate-researcher:0.1.0)
+├── start.sh                  # Single-container entrypoint (FastAPI + Streamlit for Render)
+├── .streamlit/config.toml    # Light glassmorphism base theme & minimal toolbar
 ├── .replit                   # Replit deployment configuration
 ├── docs/img/                 # Application screenshots
 ├── prompts/v1/               # Versioned LLM prompt templates
