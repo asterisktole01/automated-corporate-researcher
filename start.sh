@@ -1,18 +1,19 @@
 #!/bin/sh
 set -eu
 
-# Render injects $PORT (defaults to 8501 for local/Docker Compose)
 UI_PORT="${PORT:-8501}"
 
 echo "Starting FastAPI backend on 127.0.0.1:8000..."
 uvicorn corp_researcher.api.app:app --host 127.0.0.1 --port 8000 &
 API_PID=$!
 
-# Cleanly stop FastAPI if Streamlit exits
 trap 'kill "$API_PID" 2>/dev/null || true' EXIT INT TERM
 
-# Wait briefly for FastAPI to begin listening
-for i in $(seq 1 30); do
+for i in $(seq 1 45); do
+    if ! kill -0 "$API_PID" 2>/dev/null; then
+        echo "WARNING: FastAPI process exited early during startup; Streamlit will attempt in-process recovery."
+        break
+    fi
     if python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')" >/dev/null 2>&1; then
         echo "FastAPI backend is ready."
         break

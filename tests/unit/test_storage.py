@@ -11,7 +11,7 @@ from corp_researcher.schemas import (
     FilingMetadata,
     VerificationStatus,
 )
-from corp_researcher.storage import Repository
+from corp_researcher.storage import Repository, normalize_database_url
 
 
 def _sample_data() -> tuple[FilingMetadata, list[CompensationRow], AuditMetadata]:
@@ -83,3 +83,11 @@ def test_repository_save_and_cache_hit() -> None:
     by_id = repo.get_run("run-001")
     assert by_id is not None
     assert len(repo.list_runs()) == 1
+
+
+def test_normalize_database_url_encodes_password_and_strips_quotes() -> None:
+    raw = '  "postgresql://postgres.ref:p@ss#word!@aws-0.pooler.supabase.com:5432/postgres"  '
+    normalized = normalize_database_url(raw)
+    assert normalized == (
+        "postgresql+psycopg://postgres.ref:p%40ss%23word%21@aws-0.pooler.supabase.com:5432/postgres"
+    )

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 from pydantic import TypeAdapter
 from sqlalchemy.pool import StaticPool
@@ -25,15 +26,33 @@ class StoredRun:
     audit: AuditMetadata
 
 
+def normalize_database_url(database_url: str) -> str:
+    """Normalize Postgres/SQLite URLs and URL-encode raw special chars in DB passwords."""
+    cleaned = database_url.strip().strip('"').strip("'").strip()
+    if cleaned.startswith("postgres://"):
+        cleaned = cleaned.replace("postgres://", "postgresql+psycopg://", 1)
+    elif cleaned.startswith("postgresql://"):
+        cleaned = cleaned.replace("postgresql://", "postgresql+psycopg://", 1)
+
+    if cleaned.startswith("postgresql+psycopg://"):
+        scheme, rest = cleaned.split("://", 1)
+        slash_idx = rest.find("/")
+        authority = rest if slash_idx == -1 else rest[:slash_idx]
+        path_part = "" if slash_idx == -1 else rest[slash_idx:]
+        if "@" in authority:
+            userinfo, hostport = authority.rsplit("@", 1)
+            if ":" in userinfo:
+                user, raw_pass = userinfo.split(":", 1)
+                safe_pass = quote(unquote(raw_pass), safe="")
+                cleaned = f"{scheme}://{user}:{safe_pass}@{hostport}{path_part}"
+    return cleaned
+
+
 class Repository:
     """Cache-first persistence repository for extraction runs."""
 
     def __init__(self, database_url: str = "sqlite:///./data/researcher.db") -> None:
-        # Normalize Supabase/Render postgres URLs to use SQLAlchemy's psycopg v3 driver
-        if database_url.startswith("postgres://"):
-            database_url = database_url.replace("postgres://", "postgresql+psycopg://", 1)
-        elif database_url.startswith("postgresql://"):
-            database_url = database_url.replace("postgresql://", "postgresql+psycopg://", 1)
+        database_url = normalize_database_url(database_url)
 
         if database_url.startswith("sqlite:///") and ":memory:" not in database_url:
             db_path = Path(database_url.removeprefix("sqlite:///"))
@@ -44,9 +63,18 @@ class Repository:
                 connect_args={"check_same_thread": False},
                 poolclass=StaticPool,
             )
+        elif database_url.startswith("sqlite"):
+            self._engine = create_engine(
+                database_url,
+                connect_args={"check_same_thread": False},
+            )
         else:
-            connect_args = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
-            self._engine = create_engine(database_url, connect_args=connect_args)
+            self._engine = create_engine(
+                database_url,
+                pool_pre_ping=True,
+                connect_args={"connect_timeout": 5},
+            )
+        self.backend_name = "sqlite" if database_url.startswith("sqlite") else "postgresql"
 
     def init_db(self) -> None:
         """Create tables if they do not exist."""

@@ -81,7 +81,26 @@ def test_health_endpoint() -> None:
     client = _build_test_client()
     resp = client.get("/health")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok"}
+    assert resp.json()["status"] == "ok"
+    assert resp.json()["db_backend"] == "sqlite"
+
+
+def test_unreachable_postgres_falls_back_to_sqlite_without_crashing(
+    tmp_path: Path, monkeypatch: object
+) -> None:
+    import pytest
+
+    assert isinstance(monkeypatch, pytest.MonkeyPatch)
+    monkeypatch.chdir(tmp_path)
+    bad_settings = Settings(
+        database_url="postgresql://postgres:badpass@127.0.0.1:1/postgres",
+    )
+    app = create_app(settings=bad_settings)
+    client = TestClient(app)
+    resp = client.get("/health")
+    assert resp.status_code == 200
+    assert resp.json()["db_backend"] == "sqlite"
+    assert "db_warning" in resp.json()
 
 
 def test_upload_analyze_list_and_export_excel() -> None:

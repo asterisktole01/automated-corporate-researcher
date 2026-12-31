@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import httpx
+import structlog
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
@@ -15,6 +16,7 @@ from corp_researcher.ingestion import EdgarError
 from corp_researcher.parsing import ParsingError
 from corp_researcher.storage import Repository
 
+logger = structlog.get_logger(__name__)
 XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -44,8 +46,26 @@ def create_app(
 ) -> FastAPI:
     """Create and configure the FastAPI application instance."""
     cfg = settings or get_settings()
-    repo = repository or Repository(cfg.database_url)
-    repo.init_db()
+    db_warning: str | None = None
+    if repository is not None:
+        repo = repository
+        repo.init_db()
+    else:
+        try:
+            repo = Repository(cfg.database_url)
+            repo.init_db()
+        except Exception as exc:
+            logger.warning(
+                "database_init_failed_falling_back_to_sqlite",
+                error=str(exc),
+            )
+            db_warning = (
+                "Primary DATABASE_URL unreachable; using local SQLite fallback. "
+                "For Supabase on Render Free, use the IPv4 Session Pooler URL "
+                "(*.pooler.supabase.com)."
+            )
+            repo = Repository("sqlite:///./data/researcher.db")
+            repo.init_db()
     svc = service or AnalysisService(settings=cfg, repository=repo)
 
     app = FastAPI(
@@ -60,7 +80,10 @@ def create_app(
 
     @app.get("/health")
     def health() -> dict[str, str]:
-        return {"status": "ok"}
+        payload: dict[str, str] = {"status": "ok", "db_backend": repo.backend_name}
+        if db_warning:
+            payload["db_warning"] = db_warning
+        return payload
 
     def _map_upstream_http_error(exc: httpx.HTTPError) -> HTTPException:
         if isinstance(exc, httpx.HTTPStatusError):

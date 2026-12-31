@@ -8,9 +8,13 @@ Streamlit's Deploy toolbar removed.
 from __future__ import annotations
 
 import html
+import threading
+import time
+from urllib.parse import urlparse
 
 import httpx
 import streamlit as st
+import uvicorn
 
 from corp_researcher.config import get_settings
 
@@ -31,14 +35,33 @@ GLASS_THEME_CSS = """
     --accent-hover: #41355A;
 }
 
-/* Hide Streamlit Deploy button, toolbar menu, and footer */
+/* Hide ONLY Streamlit Deploy button, developer menu, and footer.
+   NEVER hide [data-testid="stToolbar"], because stExpandSidebarButton lives inside it! */
+.stAppDeployButton,
+[data-testid="stAppDeployButton"],
 .stDeployButton,
 [data-testid="stDeployButton"],
-[data-testid="stToolbar"],
+[data-testid="stMainMenu"],
 #MainMenu,
 footer {
     display: none !important;
     visibility: hidden !important;
+}
+
+/* Keep collapsed sidebar reopen button (>>) clearly visible and glass-styled */
+[data-testid="stExpandSidebarButton"],
+[data-testid="stSidebarCollapseButton"] button {
+    background: rgba(255, 255, 255, 0.9) !important;
+    border: 1px solid var(--border-subtle) !important;
+    border-radius: 8px !important;
+    color: var(--accent-primary) !important;
+    box-shadow: 0 4px 12px rgba(46, 38, 64, 0.08) !important;
+}
+
+[data-testid="stExpandSidebarButton"] svg,
+[data-testid="stExpandSidebarButton"] span {
+    color: var(--accent-primary) !important;
+    fill: var(--accent-primary) !important;
 }
 
 /* Ambient frosted lavender-mist background */
@@ -208,6 +231,40 @@ div[data-testid="stExpander"] {
 }
 </style>
 """
+
+
+@st.cache_resource(show_spinner=False)
+def _ensure_local_backend(api_base: str) -> bool:
+    """Auto-start FastAPI in a background thread if targeting localhost and not yet running."""
+    parsed = urlparse(api_base)
+    host = parsed.hostname or "127.0.0.1"
+    port = parsed.port or 8000
+    if host not in {"127.0.0.1", "localhost"}:
+        return False
+
+    health_url = f"{api_base.rstrip('/')}/health"
+    try:
+        resp = httpx.get(health_url, timeout=1.5)
+        if resp.status_code == 200:
+            return True
+    except httpx.HTTPError:
+        pass
+
+    from corp_researcher.api.app import create_app
+
+    config = uvicorn.Config(create_app(), host=host, port=port, log_level="warning")
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+
+    for _ in range(30):
+        try:
+            resp = httpx.get(health_url, timeout=1.0)
+            if resp.status_code == 200:
+                return True
+        except httpx.HTTPError:
+            time.sleep(0.25)
+    return False
 
 
 def _inject_theme() -> None:
@@ -387,6 +444,7 @@ def main() -> None:
     st.title("DEF 14A Compensation Analyzer")
 
     settings = get_settings()
+    _ensure_local_backend(settings.api_base_url)
     active_access_key = _require_access_key_gate(settings.app_access_key)
 
     with st.sidebar:
